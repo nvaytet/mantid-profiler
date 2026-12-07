@@ -23,6 +23,7 @@ from threading import Thread
 
 import argcomplete
 import numpy as np
+import psutil
 
 import mantidprofiler.algorithm_tree as at
 from mantidprofiler import __version__
@@ -273,6 +274,19 @@ def htmlProfile(
     htmlFile.close()
 
 
+def available_cpus(pid):
+    """CPUs the process may run on: its affinity, capped by a container's CPU quota."""
+    try:
+        cpus = len(psutil.Process(pid).cpu_affinity())
+    except (AttributeError, psutil.NoSuchProcess):  # no affinity on macOS, or the process has ended
+        cpus = psutil.cpu_count()
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+    except FileNotFoundError:
+        return cpus
+    return cpus if quota == "max" else min(cpus, int(quota) / int(period))
+
+
 def make_parser():
     parser = argparse.ArgumentParser(
         description="Profile a Mantid workflow", formatter_class=argparse.ArgumentDefaultsHelpFormatter
@@ -319,6 +333,7 @@ def make_parser():
 
 def profile(args):
     print(f"Attaching to process {args.pid}")
+    nthreads = available_cpus(args.pid)
 
     # start the disk monitor in a separate thread
     diskthread = Thread(
@@ -338,8 +353,6 @@ def profile(args):
     try:
         header, records = at.fromFile(Path(args.infile), cleanup=not args.noclean)
         records = [x for x in records if x["finish"] - x["start"] > (args.mintime * 1.0e9)]
-        # Number of threads allocated to this run
-        nthreads = int(header.split()[3])
         # Run start time
         header = int(header.split()[1])
         # Find maximum level in all trees
@@ -350,10 +363,6 @@ def profile(args):
     except FileNotFoundError as e:
         print("failed to load file:", e.filename)
         print("creating plot without algorithm annotations")
-
-        import psutil
-
-        nthreads = psutil.cpu_count()
         lmax = 1
         header = ""
         records = []
