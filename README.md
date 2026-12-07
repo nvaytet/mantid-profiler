@@ -45,6 +45,18 @@ The script attaches to the last spawned process, so you can also use the profile
 ./MantidPlot & mantidprofiler $!
 ```
 
+### Launching the script with `run`
+
+`mantidprofiler run` starts the script itself, so it is profiled from its first line:
+```
+mantidprofiler run --out results SNSPowderReduction.py [script arguments]
+```
+
+The script runs in a new process of the same python, which needs Mantid installed.
+Mantid's algorithm timings are turned on and its startup checks turned off; add other settings with `--config KEY=VALUE`.
+All files are kept in `--out`: `profile.html`, the raw logs, `child.log` (the script's output) and `run_meta.json`
+(exit code, CPUs available, Mantid version and settings). `mantidprofiler run` exits with the script's exit code.
+
 ## Requires
 
 - `psutil`

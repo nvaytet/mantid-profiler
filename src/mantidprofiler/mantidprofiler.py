@@ -17,6 +17,7 @@
 # PYTHON_ARGCOMPLETE_OK
 
 import argparse
+import sys
 from pathlib import Path
 from threading import Thread
 
@@ -393,6 +394,12 @@ def profile(args):
 
 # Main function to launch process monitor and create interactive HTML plot
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["run"]:
+        from mantidprofiler.run import main as run
+
+        return run(argv[1:])
+
     parser = make_parser()
     parser.add_argument("pid", type=int, help="the process id")
 
