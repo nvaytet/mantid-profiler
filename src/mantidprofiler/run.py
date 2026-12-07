@@ -1,11 +1,15 @@
 """`mantidprofiler run`: start a script with Mantid configured for profiling, and profile it."""
 
 import argparse
+import json
+import socket
 import subprocess
 import sys
+from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from mantidprofiler.mantidprofiler import make_parser, profile
+from mantidprofiler.mantidprofiler import available_cpus, make_parser, profile
 
 # Runs in the child: set the Mantid config, then run the script as `python script.py args` would
 BOOTSTRAP = """
@@ -46,8 +50,42 @@ def main(argv):
     settings = [f"{key}={value}" for key, value in config.items()]
     command = [sys.executable, "-c", BOOTSTRAP, *settings, "--", str(args.script), *args.script_args]
 
+    start_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with open(args.out / "child.log", "w") as log:
         child = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
     args.pid = child.pid
+    cpus = available_cpus(child.pid)
     profile(args)
-    return child.wait()
+    exit_code = child.wait()
+
+    meta = {
+        "script": str(args.script),
+        "args": args.script_args,
+        "exit_code": exit_code,
+        "start_utc": start_utc,
+        "host": socket.gethostname(),
+        "mantid_version": mantid_version(),
+        "cpus": cpus,
+        "max_threads": max_threads(args.infile),
+        "interval_s": args.interval,
+        "disk_unit": "GB/s" if args.bytes else "Gb/s",
+        "config": config,
+    }
+    (args.out / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    return exit_code
+
+
+def max_threads(timings):
+    """Mantid's MultiThreaded.MaxCores, from the MAX_THREAD field of the timings header."""
+    try:
+        with open(timings) as f:
+            return int(f.readline().split()[3])
+    except (FileNotFoundError, IndexError):
+        return None
+
+
+def mantid_version():
+    try:
+        return version("mantid")
+    except PackageNotFoundError:
+        return None
