@@ -314,7 +314,7 @@ def make_parser():
         "as often as possible.",
     )
 
-    parser.add_argument("--noclean", action="store_true", help="remove files upon successful completion")
+    parser.add_argument("--noclean", action="store_true", help="keep the log files instead of removing them")
 
     parser.add_argument("--height", type=int, default=800, help="height for html plot")
 
