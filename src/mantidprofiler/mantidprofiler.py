@@ -272,13 +272,10 @@ def htmlProfile(
     htmlFile.close()
 
 
-# Main function to launch process monitor and create interactive HTML plot
-def main(argv=None):
+def make_parser():
     parser = argparse.ArgumentParser(
         description="Profile a Mantid workflow", formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
-
-    parser.add_argument("pid", type=int, help="the process id")
 
     parser.add_argument("--outfile", type=Path, default="profile.html", help="name of output html file")
 
@@ -316,11 +313,10 @@ def main(argv=None):
     )
 
     parser.add_argument("--version", action="version", version=f"mantidprofiler {__version__}")
+    return parser
 
-    # parse command line arguments
-    argcomplete.autocomplete(parser)
-    args = parser.parse_args(argv)  # allow getting them supplied to `main()` in tests
 
+def profile(args):
     print(f"Attaching to process {args.pid}")
 
     # start the disk monitor in a separate thread
@@ -393,3 +389,14 @@ def main(argv=None):
         header=header,
         html_height=args.height,
     )
+
+
+# Main function to launch process monitor and create interactive HTML plot
+def main(argv=None):
+    parser = make_parser()
+    parser.add_argument("pid", type=int, help="the process id")
+
+    # parse command line arguments
+    argcomplete.autocomplete(parser)
+    args = parser.parse_args(argv)  # allow getting them supplied to `main()` in tests
+    profile(args)
