@@ -6,7 +6,6 @@ import socket
 import subprocess
 import sys
 from datetime import datetime, timezone
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from mantidprofiler.mantidprofiler import available_cpus, make_parser, profile
@@ -35,6 +34,7 @@ def main(argv):
     parser = make_parser()
     parser.prog += " run"
     parser.add_argument("--out", type=Path, default=Path("."), help="folder for all output files")
+    parser.add_argument("--python", default=sys.executable, help="python that runs the script, with Mantid installed")
     parser.add_argument("--config", action="append", default=[], metavar="KEY=VALUE", help="extra Mantid setting")
     parser.add_argument("script", type=Path, help="python script to run")
     parser.add_argument("script_args", nargs=argparse.REMAINDER, help="arguments for the script")
@@ -48,7 +48,7 @@ def main(argv):
     config = {**CONFIG, "performancelog.filename": str(args.infile.resolve())}
     config.update(setting.split("=", 1) for setting in args.config)
     settings = [f"{key}={value}" for key, value in config.items()]
-    command = [sys.executable, "-c", BOOTSTRAP, *settings, "--", str(args.script), *args.script_args]
+    command = [args.python, "-c", BOOTSTRAP, *settings, "--", str(args.script), *args.script_args]
 
     start_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with open(args.out / "child.log", "w") as log:
@@ -64,7 +64,7 @@ def main(argv):
         "exit_code": exit_code,
         "start_utc": start_utc,
         "host": socket.gethostname(),
-        "mantid_version": mantid_version(),
+        "mantid_version": mantid_version(args.python),
         "cpus": cpus,
         "max_threads": max_threads(args.infile),
         "interval_s": args.interval,
@@ -84,8 +84,7 @@ def max_threads(timings):
         return None
 
 
-def mantid_version():
-    try:
-        return version("mantid")
-    except PackageNotFoundError:
-        return None
+def mantid_version(python):
+    query = "from importlib.metadata import version; print(version('mantid'))"
+    result = subprocess.run([python, "-c", query], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
