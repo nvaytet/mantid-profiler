@@ -374,7 +374,7 @@ def main(argv=None):
     print(sync_time)
 
     # Integrate under the curve and compute CPU usage fill factor
-    area_under_curve = np.trapz(cpu_data[:, 1], x=cpu_x)
+    area_under_curve = np.trapezoid(cpu_data[:, 1], x=cpu_x)
     fill_factor = area_under_curve / ((cpu_x[-1] - cpu_x[0]) * nthreads)
 
     # Create HTML output with Plotly
