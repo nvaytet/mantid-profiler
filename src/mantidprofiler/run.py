@@ -54,24 +54,38 @@ def main(argv):
     with open(args.out / "child.log", "w") as log:
         child = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
     args.pid = child.pid
-    cpus = available_cpus(child.pid)
-    profile(args)
-    exit_code = child.wait()
-
-    meta = {
-        "script": str(args.script),
-        "args": args.script_args,
-        "exit_code": exit_code,
-        "start_utc": start_utc,
-        "host": socket.gethostname(),
-        "mantid_version": mantid_version(args.python),
-        "cpus": cpus,
-        "max_threads": max_threads(args.infile),
-        "interval_s": args.interval,
-        "disk_unit": "GB/s" if args.bytes else "Gb/s",
-        "config": config,
-    }
-    (args.out / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    cpus = None
+    profiler_error = None
+    try:
+        cpus = available_cpus(child.pid)
+        profile(args)
+    except BaseException as error:
+        profiler_error = f"{type(error).__name__}: {error}"
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+        raise
+    finally:
+        exit_code = child.wait()
+        meta = {
+            "script": str(args.script),
+            "args": args.script_args,
+            "exit_code": exit_code,
+            "start_utc": start_utc,
+            "host": socket.gethostname(),
+            "mantid_version": mantid_version(args.python),
+            "cpus": cpus,
+            "max_threads": max_threads(args.infile),
+            "interval_s": args.interval,
+            "disk_unit": "GB/s" if args.bytes else "Gb/s",
+            "config": config,
+        }
+        if profiler_error is not None:
+            meta["profiler_error"] = profiler_error
+        (args.out / "run_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return exit_code
 
 
@@ -80,7 +94,7 @@ def max_threads(timings):
     try:
         with open(timings) as f:
             return int(f.readline().split()[3])
-    except (FileNotFoundError, IndexError):
+    except (FileNotFoundError, IndexError, ValueError):
         return None
 
 

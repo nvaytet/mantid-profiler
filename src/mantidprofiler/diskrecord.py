@@ -55,6 +55,9 @@ def monitor(pid: int, logfile: Path, interval: Optional[float], show_bytes: bool
         try:
             while True:
                 try:
+                    # A child can remain readable in /proc until its parent reaps it.
+                    if process.status() in (psutil.STATUS_ZOMBIE, psutil.STATUS_DEAD):
+                        break
                     # update information
                     current_time = get_current_time()
                     disk_after = process.io_counters()
