@@ -29,6 +29,7 @@ requirements:
   run:
     - python
     - argcomplete
+    - numpy
     - psutil>=5.8.0
   run_constraints:
     - mantid>6.10 # only framework

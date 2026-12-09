@@ -3065,4 +3065,8 @@ packages:
   timestamp: 1761151594606
 - pypi: ./
   name: mantidprofiler
+  requires_dist:
+  - argcomplete
+  - numpy
+  - psutil>=5.8.0
   requires_python: '>=3.10'
